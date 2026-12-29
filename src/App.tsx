@@ -24,8 +24,10 @@ import {
   MessageSquare,
   Monitor,
   Moon,
+  Pencil,
   Phone,
   Plug,
+  QrCode,
   Radio,
   RefreshCw,
   Route,
@@ -64,6 +66,7 @@ import { Sparkline, WanChart } from '@/components/Sparkline'
 import { DeviceBlueprintStage, classifyDevice } from '@/components/DeviceBlueprintIcon'
 import { LiquidVerticalRail, type RailItem } from '@/components/LiquidVerticalRail'
 import { PullToRefresh } from '@/components/PullToRefresh'
+import { WifiQrModal } from '@/components/WifiQrModal'
 import { APP_CONFIG } from '@/config'
 import { MOCK_PRIVACY, MOCK_SANDBOX, MOCK_SECURITY, createMockStatus } from '@/mockData'
 import { getTheme, isLocalDaytime, resolveThemeId, type AppearancePref } from '@/themes'
@@ -85,6 +88,11 @@ interface DeviceDetailModal {
   online: boolean
   rows: { label: string; value: string }[]
   privClient?: string
+  renameTarget?: {
+    macs?: string[]
+    customKey?: string
+    defaultName?: string
+  }
 }
 
 const TAB_TITLES: Record<TabId, string> = {
@@ -105,7 +113,7 @@ let demoTick = 0
 
 async function postAction(payload: Record<string, unknown>): Promise<{ ok: boolean; msg: string }> {
   if (IS_DEMO) {
-    return { ok: true, msg: `Demo 模式已模拟执行：${String(payload.action || 'action')}` }
+    return { ok: true, msg: `演示模式已生效：${String(payload.name || payload.action || 'OK')}` }
   }
   try {
     const r = await fetch('/api/action', {
@@ -250,7 +258,16 @@ export default function App() {
   const [privAcc, setPrivAcc] = useState({ dna: true, blk: true, alw: false, rec: false })
   const [openHpIdx, setOpenHpIdx] = useState<Record<number, boolean>>({})
   const [toolboxOpen, setToolboxOpen] = useState(false)
+  const [wifiQrOpen, setWifiQrOpen] = useState(false)
   const [selectedDetail, setSelectedDetail] = useState<DeviceDetailModal | null>(null)
+  const [editingName, setEditingName] = useState(false)
+  const [nameDraft, setNameDraft] = useState('')
+
+  const openDetailModal = useCallback((detail: DeviceDetailModal, startEditing = false) => {
+    setSelectedDetail(detail)
+    setNameDraft(detail.title)
+    setEditingName(startEditing)
+  }, [])
 
   const tabRef = useRef<TabId>(tab)
   tabRef.current = tab
@@ -406,6 +423,9 @@ export default function App() {
 
   const overviewItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
+    const cnames = status?.custom_names || {}
+    const jTitle = cnames['core:j'] || APP_CONFIG.hostName
+    const rtTitle = cnames['core:router'] || APP_CONFIG.routerName
     type CardEntry = { key: string; grp: 'core' | 'clients'; online: boolean; search: string; node: React.ReactNode }
     const list: CardEntry[] = []
 
@@ -414,15 +434,16 @@ export default function App() {
       key: 'j',
       grp: 'core',
       online: true,
-      search: `${APP_CONFIG.hostName} server linux ${APP_CONFIG.hostIp}`,
+      search: `${jTitle} server linux ${APP_CONFIG.hostIp}`,
       node: (
         <CrystalCard
           onClick={() =>
-            setSelectedDetail({
-              title: APP_CONFIG.hostName,
+            openDetailModal({
+              title: jTitle,
               subtitle: APP_CONFIG.hostSubtitle,
               online: true,
               privClient: '127.0.0.1',
+              renameTarget: { customKey: 'core:j', defaultName: APP_CONFIG.hostName },
               rows: [
                 { label: '内网地址', value: APP_CONFIG.hostIp },
                 { label: 'CPU / 内存', value: `${jh?.cpu_pct ?? 0}% · ${jh?.mem_used_gb ?? 0} / ${jh?.mem_total_gb ?? 15.5} GB` },
@@ -444,7 +465,7 @@ export default function App() {
           <div className="my-3 flex items-center gap-3.5 md:flex-col md:items-stretch md:gap-3">
             <DeviceBlueprintStage kind="minipc" online={true} dark={theme.dark} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[16px] font-semibold tracking-tight">{APP_CONFIG.hostName}</div>
+              <div className="truncate text-[16px] font-semibold tracking-tight">{jTitle}</div>
               <div className={`mt-1 flex items-center gap-2 text-xs font-medium ${theme.mutedClass}`}>
                 <span>CPU <GlassCounter value={jh?.cpu_pct ?? 0} />%</span>
                 <span className="opacity-30">/</span>
@@ -469,14 +490,15 @@ export default function App() {
       key: 'router',
       grp: 'core',
       online: !!rt?.ok,
-      search: `${APP_CONFIG.routerName} 软路由 router passwall ${APP_CONFIG.routerIp}`,
+      search: `${rtTitle} 软路由 router passwall ${APP_CONFIG.routerIp}`,
       node: (
         <CrystalCard
           onClick={() =>
-            setSelectedDetail({
-              title: APP_CONFIG.routerName,
+            openDetailModal({
+              title: rtTitle,
               subtitle: `OpenWrt · ${cleanText(rt?.pw_node || '智能分流')}`,
               online: !!rt?.ok,
+              renameTarget: { customKey: 'core:router', defaultName: APP_CONFIG.routerName },
               rows: [
                 { label: '网关地址', value: APP_CONFIG.routerIp },
                 { label: '实时吞吐', value: `↓ ${rad?.wan_rx_mbps ?? 0} Mbps · ↑ ${rad?.wan_tx_mbps ?? 0} Mbps` },
@@ -498,7 +520,7 @@ export default function App() {
           <div className="my-3 flex items-center gap-3.5 md:flex-col md:items-stretch md:gap-3">
             <DeviceBlueprintStage kind="router" online={!!rt?.ok} dark={theme.dark} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[16px] font-semibold tracking-tight">{APP_CONFIG.routerName}</div>
+              <div className="truncate text-[16px] font-semibold tracking-tight">{rtTitle}</div>
               <div className={`mt-1 flex items-center gap-2 text-xs font-medium ${theme.mutedClass}`}>
                 <span>↓ {rad?.wan_rx_mbps ?? 0}M</span>
                 <span className="opacity-30">/</span>
@@ -520,20 +542,22 @@ export default function App() {
 
     // 3. Tailscale Peers
     peers.forEach((p, idx) => {
-      const devInfo = classifyDevice({ name: p.name, os: p.os })
+      const detectHint = `${p.raw_name || ''} ${p.name}`
+      const devInfo = classifyDevice({ name: detectHint, os: p.os })
       const modeLbl = p.online ? (p.mode === 'direct' ? '直连' : `中转`) : '离线'
       list.push({
         key: `ts-${p.ip}-${idx}`,
         grp: 'clients',
         online: p.online,
-        search: `${p.name} ${p.os} ${p.ip} ${devInfo.badge} tailscale`,
+        search: `${p.name} ${p.raw_name || ''} ${p.os} ${p.ip} ${devInfo.badge} tailscale`,
         node: (
           <CrystalCard
             onClick={() =>
-              setSelectedDetail({
+              openDetailModal({
                 title: cleanText(p.name),
                 subtitle: `${p.os || '-'} · Tailscale ${p.mode === 'direct' ? '直连' : `中转 (${p.via || '-'})`}`,
                 online: p.online,
+                renameTarget: { customKey: `peer:${p.ip}`, defaultName: p.raw_name || p.name },
                 rows: [
                   { label: '隧道地址', value: p.ip },
                   { label: '实时延迟', value: p.ms != null ? `${p.ms} ms` : '探测中' },
@@ -553,7 +577,7 @@ export default function App() {
               <span className={`font-mono ${theme.subtleClass}`}>{p.ip}</span>
             </div>
             <div className="my-3 flex items-center gap-3.5 md:flex-col md:items-stretch md:gap-3">
-              <DeviceBlueprintStage name={p.name} os={p.os} online={p.online} dark={theme.dark} />
+              <DeviceBlueprintStage name={detectHint} os={p.os} online={p.online} dark={theme.dark} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 truncate text-[16px] font-semibold tracking-tight">
                   <span className="truncate">{cleanText(p.name)}</span>
@@ -584,23 +608,26 @@ export default function App() {
       .filter((x) => !x.is_j)
       .forEach((dv) => {
         const lv = dv.live || { conns: 0, rx_rate_h: '0 B/s', tx_rate_h: '0 B/s', total_h: '0 B', history: [] }
-        const devInfo = classifyDevice({ name: dv.name, mac: dv.mac })
+        const detectHint = `${dv.raw_host || ''} ${dv.name}`
+        const devInfo = classifyDevice({ name: detectHint, mac: dv.mac })
         list.push({
           key: `lan-${dv.ip}-${dv.mac}`,
           grp: 'clients',
           online: dv.active,
-          search: `${dv.name} ${dv.ip} ${dv.mac} ${dv.conn_type} ${devInfo.badge}`,
+          search: `${dv.name} ${dv.raw_host || ''} ${dv.ip} ${dv.mac} ${dv.conn_type} ${devInfo.badge}`,
           node: (
             <CrystalCard
               onClick={() =>
-                setSelectedDetail({
+                openDetailModal({
                   title: cleanText(dv.name),
                   subtitle: `${devInfo.badge} · ${dv.kicked ? '已断网' : cleanText(dv.conn_type || '离线')}`,
                   online: dv.active && !dv.kicked,
                   privClient: dv.ip,
+                  renameTarget: { macs: dv.all_macs?.length ? dv.all_macs : [dv.mac], defaultName: dv.raw_host || '' },
                   rows: [
                     { label: '局域网 IP', value: dv.ip },
                     { label: 'MAC 地址', value: dv.mac },
+                    ...(dv.raw_host && dv.raw_host !== dv.name ? [{ label: '原始型号', value: dv.raw_host }] : []),
                     { label: '分流状态', value: dv.pw_enabled ? 'PassWall 已开启' : '直连' },
                     { label: '实时连接', value: `${lv.conns || 0} 条 · ↓ ${lv.rx_rate_h || '0 B/s'}` },
                     { label: '累计流量', value: lv.total_h || '0 B' },
@@ -617,7 +644,7 @@ export default function App() {
                 <span className={`font-mono ${theme.subtleClass}`}>{dv.ip}</span>
               </div>
               <div className="my-3 flex items-center gap-3.5 md:flex-col md:items-stretch md:gap-3">
-                <DeviceBlueprintStage name={dv.name} mac={dv.mac} online={dv.active && !dv.kicked} dark={theme.dark} />
+                <DeviceBlueprintStage name={detectHint} mac={dv.mac} online={dv.active && !dv.kicked} dark={theme.dark} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[16px] font-semibold tracking-tight">{cleanText(dv.name)}</div>
                   <div className={`mt-1 text-xs font-medium ${theme.mutedClass}`}>
@@ -647,7 +674,7 @@ export default function App() {
       return c.online
     })
     return { filtered, total: list.length, totalOnline }
-  }, [searchQuery, deckFilter, theme, jh, agh, rt, rad, peers, lanDevs, openTab])
+  }, [searchQuery, deckFilter, theme, status?.custom_names, jh, agh, rt, rad, peers, lanDevs, openDetailModal])
 
   const activePrivDev = useMemo(() => {
     if (!privData?.devices?.length) return null
@@ -679,6 +706,33 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-1.5">
               <span className={`size-2 rounded-full ${d.kicked ? 'bg-rose-400' : d.active ? 'bg-emerald-400 shadow-[0_0_8px_#4ade80]' : 'bg-slate-500'}`} />
               <strong className="text-sm font-bold">{cleanText(d.name)}</strong>
+              {!d.is_j && (
+                <button
+                  type="button"
+                  title="修改备注名"
+                  aria-label="修改备注名"
+                  onClick={() =>
+                    openDetailModal(
+                      {
+                        title: cleanText(d.name),
+                        subtitle: `${d.ip} · ${d.mac}`,
+                        online: d.active && !d.kicked,
+                        privClient,
+                        renameTarget: { macs: d.all_macs?.length ? d.all_macs : [d.mac], defaultName: d.raw_host || '' },
+                        rows: [
+                          { label: '局域网 IP', value: d.ip },
+                          { label: 'MAC 地址', value: d.mac },
+                          ...(d.raw_host && d.raw_host !== d.name ? [{ label: '原始型号', value: d.raw_host }] : []),
+                        ],
+                      },
+                      true,
+                    )
+                  }
+                  className={`grid size-5 cursor-pointer place-items-center rounded-full transition-colors ${theme.chipClass} hover:opacity-100 opacity-75`}
+                >
+                  <Pencil className="size-2.5" />
+                </button>
+              )}
               <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${d.active ? (d.is_j ? 'border-sky-400/40 bg-sky-400/15 text-sky-300' : 'border-emerald-400/40 bg-emerald-400/15 text-emerald-300') : 'border-current/15 bg-current/5 opacity-75'}`}>
                 {d.is_j ? <Plug className="size-2.5" /> : <Radio className="size-2.5" />}
                 {d.is_j ? '有线 · 核心' : cleanText(d.conn_type || '离线')}
@@ -878,6 +932,22 @@ export default function App() {
                     {rt?.pw_enabled ? cleanText(rt.pw_node || 'PassWall') : '直连'}
                   </span>
                 </GlassPopoverTitle>
+
+                {/* Guest / Home Wi-Fi QR Code Card Trigger */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToolboxOpen(false)
+                    setWifiQrOpen(true)
+                  }}
+                  className="mb-3 flex w-full cursor-pointer items-center justify-between rounded-2xl border border-current/12 bg-current/[0.05] px-3.5 py-2.5 text-xs font-semibold transition-colors hover:bg-current/[0.1]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <QrCode className="size-4" />
+                    <span>访客 Wi-Fi 扫码连网</span>
+                  </span>
+                  <span className="text-[10px] font-normal opacity-60">5G / 2.4G →</span>
+                </button>
 
                 {/* Quick Portals */}
                 <div className="mb-3 grid grid-cols-5 gap-1.5">
@@ -1761,7 +1831,10 @@ export default function App() {
         </main>
       </div>
 
-      {/* DEVICE DETAIL MODAL (Click any overview card to inspect full specs) */}
+      {/* WIFI QR MODAL */}
+      <WifiQrModal open={wifiQrOpen} onClose={() => setWifiQrOpen(false)} dark={theme.dark} demo={IS_DEMO} />
+
+      {/* DEVICE DETAIL & RENAME MODAL (Click any overview card to inspect full specs or rename) */}
       {selectedDetail && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
@@ -1772,12 +1845,72 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className={`size-2 rounded-full ${selectedDetail.online ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
-                  <h2 className="truncate text-base font-semibold">{selectedDetail.title}</h2>
-                </div>
-                <div className={`mt-0.5 text-xs ${theme.mutedClass}`}>{selectedDetail.subtitle}</div>
+              <div className="min-w-0 flex-1">
+                {editingName && selectedDetail.renameTarget ? (
+                  <form
+                    className="flex items-center gap-1.5"
+                    onSubmit={async (e) => {
+                      e.preventDefault()
+                      const trimmed = nameDraft.trim()
+                      const rtTarget = selectedDetail.renameTarget
+                      if (!rtTarget) return
+                      const res = await runAction(
+                        'rename_device',
+                        { name: trimmed, macs: rtTarget.macs, custom_key: rtTarget.customKey },
+                        '正在保存备注名...',
+                      )
+                      if (res.ok) {
+                        setSelectedDetail((prev) =>
+                          prev ? { ...prev, title: trimmed || rtTarget.defaultName || prev.title } : null,
+                        )
+                        setEditingName(false)
+                        fetchStatus(false, false, true)
+                      }
+                    }}
+                  >
+                    <input
+                      type="text"
+                      autoFocus
+                      maxLength={32}
+                      value={nameDraft}
+                      onChange={(e) => setNameDraft(e.target.value)}
+                      placeholder={selectedDetail.renameTarget.defaultName || '输入备注名（留空恢复默认）'}
+                      className={`h-8 min-w-0 flex-1 rounded-full border px-3 text-xs font-medium outline-none ${
+                        theme.dark
+                          ? 'border-white/20 bg-white/[0.07] text-white placeholder:text-zinc-500'
+                          : 'border-black/15 bg-white text-zinc-900 placeholder:text-zinc-400'
+                      }`}
+                    />
+                    <button
+                      type="submit"
+                      className={`h-8 shrink-0 cursor-pointer rounded-full px-3 text-xs font-semibold ${
+                        theme.dark ? 'bg-white text-zinc-950' : 'bg-zinc-900 text-white'
+                      }`}
+                    >
+                      保存
+                    </button>
+                  </form>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className={`size-2 shrink-0 rounded-full ${selectedDetail.online ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
+                    <h2 className="truncate text-base font-semibold">{selectedDetail.title}</h2>
+                    {selectedDetail.renameTarget && (
+                      <button
+                        type="button"
+                        title="修改设备备注名"
+                        aria-label="修改设备备注名"
+                        onClick={() => {
+                          setNameDraft(selectedDetail.title)
+                          setEditingName(true)
+                        }}
+                        className={`grid size-6 shrink-0 cursor-pointer place-items-center rounded-full transition-colors ${theme.chipClass} hover:opacity-100 opacity-75`}
+                      >
+                        <Pencil className="size-3" />
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className={`mt-1 text-xs ${theme.mutedClass}`}>{selectedDetail.subtitle}</div>
               </div>
               <button
                 type="button"
@@ -1826,7 +1959,8 @@ export default function App() {
             surface="liquid"
             lens="liquid"
             items={mobileTabItems}
-            className="w-full max-w-[340px]"
+            style={{ width: '100%' }}
+            className="w-full max-w-[330px]"
           />
         </div>
       )}

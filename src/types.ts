@@ -21,6 +21,7 @@ export interface RouterDevice {
   ip: string
   mac: string
   name: string
+  raw_host?: string
   state: string
   active: boolean
   conn_type: string
@@ -35,6 +36,7 @@ export interface RouterDevice {
 
 export interface TailscalePeer {
   name: string
+  raw_name?: string
   os: string
   ip: string
   online: boolean
@@ -87,6 +89,7 @@ export interface StatusData {
   sites?: { name: string; ok: boolean; ms: number }[]
   incidents?: { ts: string; level: string; title: string; detail: string }[]
   badges?: { fraud: number; honeypot: number }
+  custom_names?: Record<string, string>
 }
 
 export interface GeoArc {
