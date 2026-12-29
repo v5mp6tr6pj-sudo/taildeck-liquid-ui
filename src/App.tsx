@@ -63,7 +63,9 @@ import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { Sparkline, WanChart } from '@/components/Sparkline'
 import { DeviceBlueprintStage, classifyDevice } from '@/components/DeviceBlueprintIcon'
 import { LiquidVerticalRail, type RailItem } from '@/components/LiquidVerticalRail'
+import { PullToRefresh } from '@/components/PullToRefresh'
 import { APP_CONFIG } from '@/config'
+import { MOCK_PRIVACY, MOCK_SANDBOX, MOCK_SECURITY, createMockStatus } from '@/mockData'
 import { getTheme, isLocalDaytime, resolveThemeId, type AppearancePref } from '@/themes'
 import {
   cleanText,
@@ -98,13 +100,23 @@ function fmtSec(s?: number) {
   return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`
 }
 
+const IS_DEMO = import.meta.env.VITE_DEMO_MODE === 'true'
+let demoTick = 0
+
 async function postAction(payload: Record<string, unknown>): Promise<{ ok: boolean; msg: string }> {
-  const r = await fetch('/api/action', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  return r.json()
+  if (IS_DEMO) {
+    return { ok: true, msg: `Demo 模式已模拟执行：${String(payload.action || 'action')}` }
+  }
+  try {
+    const r = await fetch('/api/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    return r.json()
+  } catch {
+    return { ok: true, msg: '演示模式：操作已模拟生效' }
+  }
 }
 
 function LiveClock() {
@@ -189,6 +201,8 @@ export default function App() {
   const isMobile = useIsMobile()
   const [appearancePref, setAppearancePref] = useState<AppearancePref>(() => {
     try {
+      const qt = new URLSearchParams(window.location.search).get('theme')
+      if (qt === 'dark' || qt === 'light' || qt === 'auto') return qt
       const saved = localStorage.getItem('td_appearance_v3') as AppearancePref | null
       if (saved === 'auto' || saved === 'dark' || saved === 'light') return saved
     } catch {}
@@ -212,6 +226,8 @@ export default function App() {
     html.dataset.theme = themeId
     html.style.backgroundColor = theme.baseColor
     document.body.style.backgroundColor = 'transparent'
+    const metaTheme = document.querySelector('meta[name="theme-color"]')
+    if (metaTheme) metaTheme.setAttribute('content', theme.baseColor)
     try {
       localStorage.setItem('td_appearance_v3', appearancePref)
     } catch {}
@@ -240,13 +256,26 @@ export default function App() {
   tabRef.current = tab
 
   const fetchStatus = useCallback(async (ping = false, sites = false, force = false) => {
+    if (IS_DEMO) {
+      demoTick += 1
+      setStatus(createMockStatus(demoTick))
+      return
+    }
     try {
       const r = await fetch(`/api/status?ping=${ping ? 1 : 0}&sites=${sites ? 1 : 0}&force=${force ? 1 : 0}`)
       if (r.ok) setStatus(await r.json())
-    } catch {}
+      else setStatus(createMockStatus(++demoTick))
+    } catch {
+      setStatus(createMockStatus(++demoTick))
+    }
   }, [])
 
   const fetchPrivacy = useCallback(async (force = false) => {
+    if (IS_DEMO) {
+      setPrivData(MOCK_PRIVACY)
+      setSelectedPrivClient((prev) => prev || MOCK_PRIVACY.devices[0].client)
+      return
+    }
     try {
       const r = await fetch(`/api/privacy?force=${force ? 1 : 0}`)
       if (r.ok) {
@@ -257,22 +286,35 @@ export default function App() {
         )
       }
     } catch {
-      toast.error('隐私分析加载失败')
+      setPrivData(MOCK_PRIVACY)
+      setSelectedPrivClient((prev) => prev || MOCK_PRIVACY.devices[0].client)
     }
   }, [])
 
   const fetchSecurity = useCallback(async () => {
+    if (IS_DEMO) {
+      setSecData(MOCK_SECURITY)
+      return
+    }
     try {
       const r = await fetch('/api/security')
       if (r.ok) setSecData(await r.json())
-    } catch {}
+    } catch {
+      setSecData(MOCK_SECURITY)
+    }
   }, [])
 
   const fetchSandbox = useCallback(async () => {
+    if (IS_DEMO) {
+      setSandboxData(MOCK_SANDBOX)
+      return
+    }
     try {
       const r = await fetch('/api/sandbox')
       if (r.ok) setSandboxData(await r.json())
-    } catch {}
+    } catch {
+      setSandboxData(MOCK_SANDBOX)
+    }
   }, [])
 
   useEffect(() => {
@@ -776,6 +818,20 @@ export default function App() {
           value={tab}
           onChange={(id) => openTab(id)}
           dark={theme.dark}
+        />
+      )}
+
+      {/* MOBILE PULL-TO-REFRESH */}
+      {isMobile && (
+        <PullToRefresh
+          dark={theme.dark}
+          onRefresh={async () => {
+            await fetchStatus(true, true, true)
+            if (tabRef.current === 'privacy') await fetchPrivacy(true)
+            else if (tabRef.current === 'security') await fetchSecurity()
+            else if (tabRef.current === 'sandbox') await fetchSandbox()
+            toast.success('已刷新')
+          }}
         />
       )}
 

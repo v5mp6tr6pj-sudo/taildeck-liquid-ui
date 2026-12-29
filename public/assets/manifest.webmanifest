@@ -1,0 +1,23 @@
+{
+  "name": "TailDeck Liquid UI",
+  "short_name": "TailDeck",
+  "description": "Minimalist Apple Liquid Glass Homelab & Home-Firewall Dashboard",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#07070a",
+  "theme_color": "#07070a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./app_icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

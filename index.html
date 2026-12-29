@@ -1,17 +1,31 @@
 <!doctype html>
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN" class="dark" style="background:#07070a">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="全屋网络" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=3" />
-    <link rel="apple-touch-icon" sizes="512x512" href="/assets/app_icon.png?v=3" />
-    <link rel="icon" type="image/png" href="/assets/app_icon.png?v=3" />
-    <title>全屋网络</title>
+    <meta name="apple-mobile-web-app-title" content="TailDeck" />
+    <meta name="theme-color" content="#07070a" />
+    <link rel="manifest" href="./assets/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="512x512" href="./assets/app_icon.png" />
+    <link rel="icon" type="image/png" href="./assets/app_icon.png" />
+    <title>TailDeck Liquid UI</title>
+    <script>
+      try {
+        var p = localStorage.getItem('td_appearance_v3') || 'auto';
+        var h = new Date().getHours();
+        var light = p === 'light' || (p === 'auto' && h >= 6 && h < 19);
+        var bg = light ? '#eaedf3' : '#07070a';
+        document.documentElement.classList.toggle('dark', !light);
+        document.documentElement.style.background = bg;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', bg);
+      } catch (e) {}
+    </script>
   </head>
-  <body class="antialiased selection:bg-sky-400/30">
+  <body class="antialiased selection:bg-sky-400/30" style="background:transparent">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
