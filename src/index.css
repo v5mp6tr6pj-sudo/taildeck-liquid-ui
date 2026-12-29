@@ -1,0 +1,244 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    min-height: 100%;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    font-feature-settings: "tnum" 1, "cv02" 1;
+  }
+  body {
+    min-height: 100vh;
+    background: transparent !important;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.app-safe-pad {
+  padding-top: max(48px, calc(12px + env(safe-area-inset-top)));
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .app-safe-pad {
+    padding-top: 28px;
+    padding-bottom: 64px;
+    padding-left: 88px;
+  }
+}
+
+.mobile-dock-safe {
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+/* =========================================================================
+   MONOCHROME APPLE LIQUID GLASS CARD (Every Card, Zero Neon, Zero Fan Spin)
+   - Translucent optical glass body + 45° silver-white Fresnel specular rim
+   - Inner 3D glass thickness bevel + clean soft depth shadow
+   ========================================================================= */
+.crystal-card {
+  position: relative;
+  border-radius: 24px;
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.085) 0%,
+    rgba(255, 255, 255, 0.022) 48%,
+    rgba(255, 255, 255, 0.055) 100%
+  );
+  backdrop-filter: blur(10px) saturate(145%);
+  -webkit-backdrop-filter: blur(10px) saturate(145%);
+  box-shadow:
+    0 18px 40px -14px rgba(0, 0, 0, 0.52),
+    0 2px 8px rgba(0, 0, 0, 0.24),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.26),
+    inset 0 -1.5px 4px rgba(0, 0, 0, 0.28),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.09);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease, box-shadow 200ms ease;
+}
+
+.crystal-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.16) 24%,
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0.05) 72%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.crystal-card-interactive:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.038) 48%,
+    rgba(255, 255, 255, 0.075) 100%
+  );
+  box-shadow:
+    0 22px 48px -14px rgba(0, 0, 0, 0.6),
+    inset 0 1px 2px rgba(255, 255, 255, 0.36),
+    inset 0 -1.5px 4px rgba(0, 0, 0, 0.28);
+}
+
+/* Light Mode: Crisp Clear Liquid Crystal Glass */
+html:not(.dark) .crystal-card {
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.32) 50%,
+    rgba(255, 255, 255, 0.54) 100%
+  );
+  box-shadow:
+    0 14px 34px -12px rgba(15, 23, 42, 0.12),
+    0 2px 8px rgba(15, 23, 42, 0.05),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 4px rgba(15, 23, 42, 0.06);
+}
+
+html:not(.dark) .crystal-card::after {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(255, 255, 255, 0.42) 26%,
+    rgba(15, 23, 42, 0.06) 52%,
+    rgba(255, 255, 255, 0.38) 78%,
+    rgba(255, 255, 255, 0.92) 100%
+  );
+}
+
+html:not(.dark) .crystal-card-interactive:hover {
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.46) 50%,
+    rgba(255, 255, 255, 0.68) 100%
+  );
+}
+
+/* Desktop Floating Liquid Glass Icon Rail */
+.icon-rail {
+  position: fixed;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.03) 50%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  box-shadow:
+    0 18px 42px -12px rgba(0, 0, 0, 0.56),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.32),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.1);
+}
+
+.icon-rail::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.58) 0%,
+    rgba(255, 255, 255, 0.12) 45%,
+    rgba(255, 255, 255, 0.35) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+html:not(.dark) .icon-rail {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    rgba(255, 255, 255, 0.62) 100%
+  );
+  box-shadow:
+    0 16px 36px -12px rgba(15, 23, 42, 0.14),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.96);
+}
+
+html:not(.dark) .icon-rail::after {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(15, 23, 42, 0.08) 50%,
+    rgba(255, 255, 255, 0.92) 100%
+  );
+}
+
+/* Liquid Glass Draggable Lens inside Vertical Rail */
+.liquid-rail-lens {
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.12) 56%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  backdrop-filter: blur(4px) brightness(1.18) saturate(160%);
+  -webkit-backdrop-filter: blur(4px) brightness(1.18) saturate(160%);
+  box-shadow:
+    0 6px 18px -4px rgba(0, 0, 0, 0.45),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.72),
+    inset 0 -1.5px 2px rgba(255, 255, 255, 0.22),
+    0 0 0 1px rgba(255, 255, 255, 0.36);
+}
+
+html:not(.dark) .liquid-rail-lens {
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 255, 255, 0.56) 58%,
+    rgba(255, 255, 255, 0.82) 100%
+  );
+  box-shadow:
+    0 6px 16px -4px rgba(15, 23, 42, 0.16),
+    inset 0 1.5px 2px rgba(255, 255, 255, 1),
+    0 0 0 1px rgba(255, 255, 255, 0.92);
+}
+
+/* Mobile Icon-Only WebGL2 Liquid Glass Tab Bar (zero Chinese labels!) */
+.mobile-dock-icon-only [role="tablist"] {
+  height: 54px !important;
+}
+.mobile-dock-icon-only [role="tab"] > span:first-child {
+  width: 22px !important;
+  height: 22px !important;
+}
+.mobile-dock-icon-only [role="tab"] > span:last-child {
+  display: none !important;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.28);
+  border-radius: 999px;
+}
